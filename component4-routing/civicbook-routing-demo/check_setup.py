@@ -18,8 +18,9 @@ def say(good, msg):
 print("\n1. Code files")
 pipe = (ROOT / "app" / "pipeline.py").read_text(encoding="utf-8")
 js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-say("sentence_comma_split_" in pipe, "app/pipeline.py is the latest version (full stop + comma split)")
-say("split_at_comma" in js, "static/app.js is the latest version")
+say("clean_merge_" in pipe and "threshold_joint" in pipe,
+    "app/pipeline.py is the latest version (v6: split + clean-up + combined gate)")
+say("merged_follow_on_parts" in js, "static/app.js is the latest version (v6)")
 
 print("\n2. Model folder:", MODEL)
 for name in ["routing_config.json", "best_model.pt", "tokenizer.json", "tokenizer_config.json"]:
@@ -34,6 +35,7 @@ if cfg_path.exists():
     print("\n3. routing_config.json")
     print("        threshold_institution =", cfg.get("threshold_institution"))
     print("        threshold_department  =", cfg.get("threshold_department"))
+    print("        threshold_joint       =", cfg.get("threshold_joint", "(not set -> combined gate off)"))
     print("        postprocess           =", cfg.get("postprocess", "(not set -> merge_same_department_no_connector)"))
     say(cfg.get("threshold_department") == 0.85, "threshold_department is 0.85")
     say("postprocess" in cfg, "postprocess is set")
@@ -46,7 +48,9 @@ if w.exists():
             md5.update(chunk)
     print("\n4. best_model.pt")
     print(f"        size {w.stat().st_size / 1e6:.0f} MB, md5 {md5.hexdigest()}")
-    say(w.stat().st_size > 900e6, "size looks like XLM-R base (about 1.1 GB)")
+    size = w.stat().st_size
+    say(size > 900e6, "size looks like XLM-R base (about 1.1 GB)" if size < 1.8e9 else
+        "size looks like XLM-R large (about 2.2 GB) - routing_config.json must say xlm-roberta-large")
 
 if not ok:
     print("\nFix the lines marked FIX, then run this again.")
@@ -60,9 +64,12 @@ from app.pipeline import RoutingEngine     # noqa: E402
 m, tok, cfg = loader.load(MODEL)
 eng = RoutingEngine(m, tok, cfg)
 for text in ["My electricity bill is much higher than usual this month. Also the drain near our house is blocked.",
-             "මගේ විදුලි බිල මේ මාසේ ගොඩක් වැඩියි. ඒ වගේම අපේ පාරේ කානු අවහිර වෙලා."]:
+             "මගේ විදුලි බිල මේ මාසේ ගොඩක් වැඩියි. ඒ වගේම අපේ පාරේ කානු අවහිර වෙලා.",
+             "There has been no power in our area since this morning. In addition, garbage has not been "
+             "collected for two weeks.",
+             "අපේ පාරේ කසළ සති දෙකක ඉඳන් එකතු කරලා නැහැ, දැන් ගඳ ගහනවා."]:
     r = eng.route(text, False)
     print("\n   ", text)
     for s in r["sub_complaints"]:
-        print(f"      -> {s['institution']} / {s['department']}   |  {s['sub_complaint_text']}")
+        print(f"      -> {s['institution']} / {s['department']}   [{s['status']}]  |  {s['sub_complaint_text']}")
 print("\nAll good. Start the demo with:  uvicorn app.main:app --port 8000\n")

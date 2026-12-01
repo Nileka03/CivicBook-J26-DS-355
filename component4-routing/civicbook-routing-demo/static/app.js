@@ -95,6 +95,8 @@ function renderCitizenResult(rec) {
       explain = "Marked as possibly fake and the institution is uncertain: an officer will check it.";
     } else if (s.status === "stopped at institution" && s.is_fake) {
       explain = "Marked as possibly fake: an officer at the institution verifies it before it goes to a department.";
+    } else if (s.status === "stopped at institution" && s.suggested_department) {
+      explain = `The system is not sure about this route: an officer will confirm the institution (suggested: ${esc(s.institution)} / ${esc(s.suggested_department)}).`;
     } else if (s.status === "stopped at institution") {
       explain = "The system is not confident about the institution: an officer will confirm it.";
     } else if (s.needs_verification === "department") {
@@ -245,7 +247,9 @@ function renderPipeline() {
         if (rec.split_at_full_stop) bits.push(`${rec.split_at_full_stop} full stop${rec.split_at_full_stop === 1 ? "" : "s"}`);
         if (rec.split_at_comma) bits.push(`${rec.split_at_comma} comma${rec.split_at_comma === 1 ? "" : "s"}`);
         return `<p class="muted small">The model found ${rec.parts_found_by_model} part${rec.parts_found_by_model === 1 ? "" : "s"}; split at ${bits.join(" and ")} because the text on each side is confidently about a different department.</p>`;
-      })() : ""}</div></div>
+      })() : ""}
+      ${rec.removed_connector_parts ? `<p class="muted small">${rec.removed_connector_parts} part${rec.removed_connector_parts === 1 ? " was" : "s were"} only connector words (e.g. "also", "ඒ වගේම") and ${rec.removed_connector_parts === 1 ? "was" : "were"} not treated as a sub-complaint.</p>` : ""}
+      ${rec.merged_follow_on_parts ? `<p class="muted small">${rec.merged_follow_on_parts} short or follow-on part${rec.merged_follow_on_parts === 1 ? " was" : "s were"} joined to the part before it (same issue, e.g. "… now it smells").</p>` : ""}</div></div>
     <div class="step"><div class="step-num">5</div><div>
       <h3>Chained classification with confidence gates</h3>${gates}</div></div>
     <div class="step"><div class="step-num">6</div><div>
